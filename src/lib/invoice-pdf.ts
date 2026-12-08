@@ -1,5 +1,5 @@
 import { jsPDF } from 'jspdf';
-import type { Company, Invoice, Project } from './supabase';
+import type { Company, Invoice } from './supabase';
 
 export function generateInvoicePdf(opts: {
   invoice: Invoice;
