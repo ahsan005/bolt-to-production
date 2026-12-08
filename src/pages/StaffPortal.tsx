@@ -14,6 +14,7 @@ import {
 import { supabase, type Company, type Invoice, type Project, type ProjectUpdate, type PortalFile } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 import { generateInvoicePdf } from '../lib/invoice-pdf';
+import { checkUpload, toUserMessage, UPLOAD_ACCEPT } from '../lib/errors';
 import {
   Field,
   Modal,
@@ -47,7 +48,7 @@ export default function StaffPortal() {
 
   const loadCompanies = useCallback(async () => {
     const { data, error } = await supabase.from('companies').select('*').order('name');
-    if (error) setError(error.message);
+    if (error) setError(toUserMessage(error));
     else setCompanies((data ?? []) as Company[]);
     setLoading(false);
   }, []);
@@ -91,7 +92,7 @@ export default function StaffPortal() {
       .single();
     setBusy(false);
     if (error) {
-      setError(error.message);
+      setError(toUserMessage(error));
       return;
     }
     setShowNewCompany(false);
@@ -213,7 +214,7 @@ function CompanyDrawer({
   const markPaid = async (invoice: Invoice) => {
     setError(null);
     const { error } = await supabase.from('invoices').update({ status: 'paid' }).eq('id', invoice.id);
-    if (error) setError(error.message);
+    if (error) setError(toUserMessage(error));
     else onChanged();
   };
 
@@ -241,14 +242,19 @@ function CompanyDrawer({
 
   const uploadInvoiceFile = async (invoice: Invoice, file: File) => {
     setError(null);
+    const problem = checkUpload(file);
+    if (problem) {
+      setError(problem);
+      return;
+    }
     const path = `${invoice.company_id}/invoices/${invoice.id}-${file.name}`;
     const up = await supabase.storage.from('portal-files').upload(path, file, { upsert: true });
     if (up.error) {
-      setError(up.error.message);
+      setError(toUserMessage(up.error));
       return;
     }
     const { error: dbError } = await supabase.from('invoices').update({ file_path: path }).eq('id', invoice.id);
-    if (dbError) setError(dbError.message);
+    if (dbError) setError(toUserMessage(dbError));
     else onChanged();
   };
 
@@ -393,6 +399,7 @@ function CompanyDrawer({
                       <Upload className="w-3 h-3" /> PDF
                       <input
                         type="file"
+                        accept={UPLOAD_ACCEPT}
                         className="hidden"
                         onChange={(e) => {
                           const f = e.target.files?.[0];
@@ -484,7 +491,7 @@ function UpdatesSection({
       .from('project_updates')
       .insert({ project_id: project.id, body: body.trim() });
     setBusy(false);
-    if (error) setError(error.message);
+    if (error) setError(toUserMessage(error));
     else {
       setBody('');
       onChanged();
@@ -552,11 +559,11 @@ function FileRow({ file, onChanged }: { file: PortalFile; onChanged: () => void 
     setError(null);
     const del = await supabase.storage.from('portal-files').remove([file.storage_path]);
     if (del.error) {
-      setError(del.error.message);
+      setError(toUserMessage(del.error));
       return;
     }
     const { error } = await supabase.from('files').delete().eq('id', file.id);
-    if (error) setError(error.message);
+    if (error) setError(toUserMessage(error));
     else onChanged();
   };
 
@@ -613,7 +620,7 @@ function NewProjectModal({
       due_date: form.due_date || null,
     });
     setBusy(false);
-    if (error) setError(error.message);
+    if (error) setError(toUserMessage(error));
     else onDone();
   };
 
@@ -709,7 +716,7 @@ function NewInvoiceModal({
       due_date: form.due_date || null,
     });
     setBusy(false);
-    if (error) setError(error.message);
+    if (error) setError(toUserMessage(error));
     else onDone();
   };
 

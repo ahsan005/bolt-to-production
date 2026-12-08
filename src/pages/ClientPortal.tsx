@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { supabase, type Company, type Invoice, type Project, type ProjectUpdate, type PortalFile } from '../lib/supabase';
 import { generateInvoicePdf } from '../lib/invoice-pdf';
+import { checkUpload, firstUserMessage, toUserMessage, UPLOAD_ACCEPT } from '../lib/errors';
 import {
   Field,
   Modal,
@@ -38,7 +39,7 @@ export default function ClientPortal({ company }: { company: Company }) {
       supabase.from('files').select('*').eq('company_id', company.id).order('created_at', { ascending: false }),
     ]);
     if (projectsRes.error || invoicesRes.error || filesRes.error) {
-      setError(projectsRes.error?.message ?? invoicesRes.error?.message ?? filesRes.error?.message ?? null);
+      setError(firstUserMessage(projectsRes.error, invoicesRes.error, filesRes.error));
       setLoading(false);
       return;
     }
@@ -80,12 +81,17 @@ export default function ClientPortal({ company }: { company: Company }) {
   };
 
   const uploadBrief = async (file: File, projectId: string) => {
+    const problem = checkUpload(file);
+    if (problem) {
+      setError(problem);
+      return;
+    }
     setUploading(true);
     setError(null);
     const path = `${company.id}/briefs/${Date.now()}-${file.name}`;
     const up = await supabase.storage.from('portal-files').upload(path, file);
     if (up.error) {
-      setError(up.error.message);
+      setError(toUserMessage(up.error));
       setUploading(false);
       return;
     }
@@ -98,7 +104,7 @@ export default function ClientPortal({ company }: { company: Company }) {
     });
     setUploading(false);
     if (dbError) {
-      setError(dbError.message);
+      setError(toUserMessage(dbError));
       return;
     }
     setShowUpload(false);
@@ -332,6 +338,7 @@ function UploadBriefModal({
         <Field label="Document">
           <input
             type="file"
+            accept={UPLOAD_ACCEPT}
             required
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
             className="block w-full text-sm text-slate-600 file:mr-3 file:px-3 file:py-2 file:rounded-lg file:border file:border-stone-300 file:text-sm file:font-medium file:text-slate-700 file:bg-white hover:file:bg-stone-50 file:cursor-pointer"
