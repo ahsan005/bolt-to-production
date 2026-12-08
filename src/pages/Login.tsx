@@ -8,7 +8,6 @@ export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
-  const [role, setRole] = useState<'client' | 'staff'>('client');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -21,7 +20,7 @@ export default function Login() {
       const res =
         mode === 'signin'
           ? await signIn(email, password)
-          : await signUp(email, password, fullName, role, code);
+          : await signUp(email, password, fullName, code);
       if (res.error) setError(res.error);
     } finally {
       setBusy(false);
@@ -131,54 +130,23 @@ export default function Login() {
               </div>
 
               {mode === 'signup' && (
-                <>
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1.5">I am a</label>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setRole('client')}
-                        className={`px-4 py-2.5 rounded-lg border text-sm font-medium transition-colors ${
-                          role === 'client'
-                            ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
-                            : 'border-stone-300 text-slate-600 hover:border-stone-400'
-                        }`}
-                      >
-                        Client
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setRole('staff')}
-                        className={`px-4 py-2.5 rounded-lg border text-sm font-medium transition-colors ${
-                          role === 'staff'
-                            ? 'border-slate-900 bg-slate-900 text-white'
-                            : 'border-stone-300 text-slate-600 hover:border-stone-400'
-                        }`}
-                      >
-                        Agency staff
-                      </button>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                      {role === 'client' ? 'Company invite code' : 'Staff access code'}
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={code}
-                      onChange={(e) => setCode(e.target.value)}
-                      placeholder={role === 'client' ? 'e.g. ACME-CLIENT-1' : 'Provided by the agency'}
-                      className="w-full px-3.5 py-2.5 rounded-lg border border-stone-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm"
-                    />
-                    <p className="mt-1.5 text-xs text-slate-500">
-                      {role === 'client'
-                        ? 'Ask your account manager for your company code.'
-                        : 'Ask an agency admin for the staff code.'}
-                    </p>
-                  </div>
-                </>
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                    Company invite code
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
+                    placeholder="e.g. INV-A1B2C3D4E5F6"
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-stone-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 text-sm"
+                  />
+                  <p className="mt-1.5 text-xs text-slate-500">
+                    Ask your account manager for your company code. Agency staff
+                    accounts are set up by an administrator, not here.
+                  </p>
+                </div>
               )}
 
               {error && (

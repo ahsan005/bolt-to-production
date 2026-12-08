@@ -9,8 +9,7 @@ type AuthState = {
     email: string,
     password: string,
     fullName: string,
-    role: 'staff' | 'client',
-    code: string
+    inviteCode: string
   ) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
 };
@@ -72,12 +71,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { error: error ? error.message : null };
   };
 
+  // Self-service registration creates client accounts only. Staff accounts are
+  // provisioned by an administrator; there is deliberately no in-app path to a
+  // staff role, and no role parameter to send.
   const signUp = async (
     email: string,
     password: string,
     fullName: string,
-    role: 'staff' | 'client',
-    code: string
+    inviteCode: string
   ) => {
     const { error } = await supabase.auth.signUp({
       email: email.trim(),
@@ -86,18 +87,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
     if (error) return { error: error.message };
 
-    // Sign-in so signup_profile() can identify the new user, then create the
-    // profile via the SECURITY DEFINER function that validates the code.
+    // Sign in so signup_client() can identify the caller, then create the
+    // profile through the function that validates the invite code server-side.
     const { error: signInError } = await supabase.auth.signInWithPassword({
       email: email.trim(),
       password,
     });
     if (signInError) return { error: signInError.message };
 
-    const { error: profileError } = await supabase.rpc('signup_profile', {
-      p_role: role,
+    const { error: profileError } = await supabase.rpc('signup_client', {
       p_full_name: fullName,
-      p_code: code.trim(),
+      p_invite_code: inviteCode.trim(),
     });
     if (profileError) return { error: profileError.message };
 
