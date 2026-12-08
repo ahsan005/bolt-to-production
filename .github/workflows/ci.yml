@@ -1,0 +1,44 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      # Starts Postgres, auth and storage in Docker, then applies every
+      # migration from scratch. This also verifies the migration chain on
+      # every push.
+      - name: Start Supabase
+        run: supabase start
+
+      - name: Export stack credentials
+        run: supabase status -o env >> "$GITHUB_ENV"
+
+      - name: Test
+        run: npm test
+
+      - name: Stop Supabase
+        if: always()
+        run: supabase stop
