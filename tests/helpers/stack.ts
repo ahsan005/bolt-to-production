@@ -37,18 +37,45 @@ if (!ANON_KEY || !SERVICE_ROLE_KEY) {
   );
 }
 
+/**
+ * fetch with a deadline and a retry for requests lost in transit.
+ *
+ * On Docker Desktop for Windows, shortly after `supabase db reset` restarts
+ * the services, the localhost port proxy occasionally drops a request: it never
+ * reaches the gateway, nothing is logged, and the caller waits forever. A lost
+ * request carries no information about the code under test, so it is retried,
+ * loudly. Any response at all, error statuses included, is returned untouched.
+ */
+const patientFetch: typeof fetch = async (input, init) => {
+  for (let attempt = 1; ; attempt++) {
+    const deadline = AbortSignal.timeout(10_000);
+    const signal = init?.signal ? AbortSignal.any([init.signal, deadline]) : deadline;
+    try {
+      return await fetch(input, { ...init, signal });
+    } catch (e) {
+      if (attempt >= 3 || init?.signal?.aborted) throw e;
+      const url = String(input instanceof Request ? input.url : input).split('?')[0];
+      // Raw stderr: Vitest swallows console output from passing tests.
+      process.stderr.write(`[stack] no response from ${url}, retrying (${attempt}/2)\n`);
+    }
+  }
+};
+
+const options = {
+  auth: { persistSession: false, autoRefreshToken: false },
+  global: { fetch: patientFetch },
+};
+
 /** Privileged client. Fixtures only — never a stand-in for app behaviour. */
 export const admin: SupabaseClient = createClient(
   SUPABASE_URL,
   SERVICE_ROLE_KEY,
-  { auth: { persistSession: false, autoRefreshToken: false } }
+  options
 );
 
 /** A clean, unauthenticated client with the same privileges a browser has. */
 export const anonClient = (): SupabaseClient =>
-  createClient(SUPABASE_URL, ANON_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+  createClient(SUPABASE_URL, ANON_KEY, options);
 
 /** Unique suffix so parallel CI runs and local re-runs never collide. */
 export const uniq = (prefix: string) =>
