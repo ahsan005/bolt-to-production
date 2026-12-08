@@ -95,11 +95,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
     if (signInError) return { error: signInError.message };
 
-    const { error: profileError } = await supabase.rpc('signup_client', {
+    const { data: refusal, error: profileError } = await supabase.rpc('signup_client', {
       p_full_name: fullName,
       p_invite_code: inviteCode.trim(),
     });
     if (profileError) return { error: profileError.message };
+    // A refused code comes back as the result, not an error, so the attempt is
+    // still counted by the throttle (H-05).
+    if (refusal) return { error: refusal as string };
 
     await loadProfile((await supabase.auth.getUser()).data.user!.id);
     return { error: null };
