@@ -33,8 +33,13 @@ jobs:
       - name: Start Supabase
         run: supabase start
 
+      # The CLI prints KEY="value". $GITHUB_ENV keeps quotes as part of the
+      # value, so strip them, and pass through only KEY=value lines.
       - name: Export stack credentials
-        run: supabase status -o env >> "$GITHUB_ENV"
+        run: |
+          supabase status -o env \
+            | grep -E '^[A-Z_]+=' \
+            | sed -E 's/^([A-Z_]+)="(.*)"$/\1=\2/' >> "$GITHUB_ENV"
 
       - name: Test
         run: npm test
